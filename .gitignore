@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env*
+[Rr][Ee][Aa][Dd][Mm][Ee]*
+AGENTS.md
+/report/

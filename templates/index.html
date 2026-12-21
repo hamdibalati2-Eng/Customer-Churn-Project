@@ -1,0 +1,69 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customer Churn</title>
+<link rel="stylesheet" href="/static/style.css">
+<main>
+<h1>Predict Customer Churn!</h1>
+<p>The model uses the first 9 months of activity to estimate churn risk over the next 3 months.</p>
+<nav><a href="/" class="{{ 'active' if not metrics }}">Customer</a>
+<a href="/performance" class="{{ 'active' if metrics }}">Model performance</a></nav>
+{% if metrics %}
+<h2>Final holdout evaluation</h2>
+<p>Selected model: {{ winner.model }} &middot; Decision threshold: {{ "%.4f"|format(winner.threshold) }}</p>
+<section>{% for label,num in metrics.items() %}<div>{{ label }}<strong>{{ "%.3f"|format(num) }}</strong></div>{% endfor %}</section>
+<h2>Confusion matrix</h2>
+<table><tr><th></th><th>Predicted 0</th><th>Predicted 1</th></tr>
+{% for row in matrix %}<tr><th>Actual {{ loop.index0 }}</th><td>{{ row[0] }}</td><td>{{ row[1] }}</td></tr>{% endfor %}</table>
+<h2>Model comparison &middot; validation only</h2>
+<div style="overflow:auto">{{ comparison|safe }}</div>
+<p>Best configuration per family by validation cost. One missed churn costs as much as five unnecessary calls.</p>
+<h2>Robustness</h2>
+<p>F1 scores on simulated variations of the same holdout data.</p>
+{% for scenario,num in scenarios %}<div>{{ scenario }} <meter value="{{ num }}"></meter> {{ "%.3f"|format(num) }}</div>{% endfor %}
+{% else %}
+<p>Enter the customer's details. Age group is calculated automatically.</p>
+<form method="post" autocomplete="off">
+<div class="grid">
+{% for name in fields %}
+{% set v = request.form.get(name, '') %}
+{% if name in choices %}
+<fieldset><legend>{{ name }}</legend>
+{% for option in choices[name] %}
+<label><input type="radio" name="{{ name }}" value="{{ option }}" required {% if v == option|string %}checked{% endif %}> {{ option }}</label>
+{% endfor %}</fieldset>
+{% elif name == 'Age' %}
+<label>Age<select name="Age" required id="age">
+<option value="">Choose an option</option>
+{% for age in ages %}<option {% if v == age|string %}selected{% endif %}>{{ age }}</option>{% endfor %}
+</select></label>
+{% elif name == 'Age Group' %}
+<label>Age Group<input type="number" id="group" disabled></label>
+{% else %}
+<label>{{ name }}<input name="{{ name }}" type="number" min="0" step="{{ '0.001' if name == 'Customer Value' else '1' }}" {% if name == 'Charge Amount' %}max="10"{% endif %} value="{{ v }}" required></label>
+{% endif %}
+{% endfor %}
+</div>
+<div class="actions"><button>Assess risk</button><a href="/">Clear</a></div>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if risk is not none %}
+{% set high = risk >= winner.threshold %}
+<aside class="{{ 'high' if high }}" role="status">
+<b>{{ 'Churn: 1 &mdash; customer at risk'|safe if high else 'Churn: 0 &mdash; customer likely to stay'|safe }}</b>
+ &middot; Churn score: {{ "%.4f"|format(risk) }} &middot; Decision threshold: {{ "%.4f"|format(winner.threshold) }}
+<p>{{ 'Review the case for a possible retention call.' if high else 'No retention call is suggested.' }} The score is not a calibrated probability.</p>
+</aside>
+{% endif %}
+</form>
+<script>
+const age = document.querySelector('#age');
+function updateGroup() {
+  document.querySelector('#group').value = age.selectedIndex || '';
+}
+age.onchange = updateGroup;
+window.addEventListener('pageshow', updateGroup);
+</script>
+{% endif %}
+</main>
+</html>
